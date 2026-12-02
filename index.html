@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>モールス聴き取り練習アプリ｜和文・欧文</title>
+<style>
+  body { font-family: "Hiragino Sans", "Noto Sans JP", sans-serif; background:#0f172a; color:#e2e8f0; margin:0; padding:24px; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  p.lead { color:#94a3b8; font-size: .9rem; line-height: 1.7; }
+  .card { display:block; background:#1e293b; border:1px solid #334155; border-radius:16px; padding:20px; margin:16px 0; text-decoration:none; color:#e2e8f0; }
+  .card:hover { border-color:#f59e0b; }
+  .card .badge { display:inline-block; background:#f59e0b; color:#0f172a; font-weight:700; border-radius:10px; padding:2px 10px; margin-bottom:8px; }
+  .card h2 { margin:4px 0; font-size:1.15rem; }
+  .card p { color:#94a3b8; font-size:.85rem; line-height:1.6; margin:0; }
+  footer { color:#64748b; font-size:.75rem; margin-top:32px; line-height:1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>モールス聴き取り練習アプリ</h1>
+  <p class="lead">ブラウザだけで使える、モールス信号の聴き取り練習アプリです。インストール不要、スマートフォンでも使えます。1文字練習・多文字連続練習・ラバースタンプ交信練習・符号表の4つのモードがあり、速度（WPM）やサイドトーン周波数を変えられます。符号自体は速く、間隔だけを広げるファーンズワース間隔にも対応しています。</p>
+
+  <a class="card" href="wabun-morse-trainer.html">
+    <span class="badge">和</span>
+    <h2>和文モールス聴き取り練習アプリ</h2>
+    <p>和文モールス符号（無線局運用規則 別表第一号準拠）の練習用です。濁点・半濁点・長音などの特殊符号、和文ラバースタンプ交信の定型フレーズにも対応しています。</p>
+  </a>
+
+  <a class="card" href="international-morse-trainer.html">
+    <span class="badge">欧</span>
+    <h2>欧文モールス聴き取り練習アプリ</h2>
+    <p>国際モールス符号（ITU準拠）の練習用です。CQやRSTレポートなど、欧文ラバースタンプ交信の定型フレーズにも対応しています。</p>
+  </a>
+
+  <footer>
+    個人が趣味で制作した学習用アプリです。音声はブラウザの機能で生成しています。<br>
+    間違いに気づいた点や感想があれば、GitHubのIssueで教えていただけると助かります。
+  </footer>
+</div>
+</body>
+</html>

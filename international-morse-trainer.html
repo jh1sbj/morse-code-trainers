@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="ja" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>欧文モールス聴き取り練習アプリ</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-900 text-slate-100 h-full flex flex-col justify-between selection:bg-amber-500 selection:text-white">
+
+    <header class="bg-slate-800 border-b border-slate-700 py-4 px-6 shadow-md">
+        <div class="max-w-4xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 text-slate-900 p-2 rounded-xl font-bold text-xl shadow-inner">欧</div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">欧文モールス聴き取り練習アプリ</h1>
+                    <p class="text-xs text-slate-400">International Morse Code Trainer & Rubber Stamp QSO</p>
+                </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 bg-slate-900 p-1.5 rounded-xl border border-slate-700">
+                <button id="tab-trainer" class="px-3 py-1.5 rounded-lg text-sm font-medium transition bg-amber-500 text-slate-900 shadow" onclick="switchTab('trainer')">1文字練習</button>
+                <button id="tab-sequence" class="px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white" onclick="switchTab('sequence')">多文字連続練習</button>
+                <button id="tab-stamp" class="px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white" onclick="switchTab('stamp')">ラバースタンプ交信</button>
+                <button id="tab-table" class="px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white" onclick="switchTab('table')">符号表・一覧</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6 overflow-y-auto">
+        
+        <!-- ==================== 1文字練習ビュー ==================== -->
+        <div id="view-trainer" class="flex flex-col gap-6">
+            
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-semibold text-slate-400">再生速度 (WPM): <span id="val-wpm" class="text-amber-400 font-bold">15</span></label>
+                    <input type="range" id="input-wpm" min="10" max="40" value="15" class="accent-amber-500 cursor-pointer">
+                    <!-- スピードクイックボタン -->
+                    <div class="flex gap-1 mt-1">
+                        <button onclick="setWpmValue(15)" id="btn-wpm-15" class="flex-1 py-1 rounded text-xs font-bold transition bg-amber-500 text-slate-900">15</button>
+                        <button onclick="setWpmValue(18)" id="btn-wpm-18" class="flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">18</button>
+                        <button onclick="setWpmValue(20)" id="btn-wpm-20" class="flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">20</button>
+                        <button onclick="setWpmValue(25)" id="btn-wpm-25" class="flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">25</button>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-semibold text-slate-400">サイドトーン周波数: <span id="val-freq" class="text-amber-400 font-bold">700</span> Hz</label>
+                    <input type="range" id="input-freq" min="400" max="1200" step="50" value="700" class="accent-amber-500 cursor-pointer">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-semibold text-slate-400">出題範囲</label>
+                    <select id="select-range" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm text-slate-200 focus:outline-none focus:border-amber-500">
+                        <option value="basic">基本アルファベット (A-Z)</option>
+                        <option value="all">全アルファベット・数字</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-amber-400 uppercase tracking-wider">特殊符号・記号の出題設定（トグル）</span>
+                    <span class="text-xs text-slate-400">練習に含める項目を選択してください</span>
+                </div>
+                <div id="symbol-toggles" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2">
+                    <!-- 動的生成 -->
+                </div>
+            </div>
+
+            <!-- ファーンズワース間隔設定バー -->
+            <div class="bg-slate-800 border border-slate-700 rounded-xl px-5 py-3 shadow flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="flex flex-col flex-1">
+                    <span class="text-xs font-bold text-slate-200">ファーンズワース間隔（実効速度）: <span id="val-eff-wpm" class="text-amber-400 font-bold">15</span> WPM</span>
+                    <span class="text-[11px] text-slate-400">符号自体の速さは「再生速度」のまま、文字の間隔だけをこの速度に合わせて広げます。再生速度と同じ値なら通常再生です</span>
+                </div>
+                <input type="range" id="input-eff-wpm" min="5" max="40" value="15" class="accent-amber-500 cursor-pointer sm:w-56">
+            </div>
+
+            <!-- 出題時の符号視覚表示設定トグルバー -->
+            <div class="bg-slate-800 border border-slate-700 rounded-xl px-5 py-3 shadow flex items-center justify-between">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-slate-200">出題時の符号（・−）の文字表示</span>
+                    <span class="text-[11px] text-slate-400">ONにすると再生中に視覚ヒントが表示されます（OFFは純粋な耳の練習）</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="toggle-visual-cue" checked class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                </label>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 to-orange-500"></div>
+                
+                <div class="text-xs font-semibold tracking-wider text-amber-400 uppercase mb-2">1文字トレーニング</div>
+                
+                <div id="status-display" class="text-slate-300 text-sm mb-4 min-h-[24px]">「出題音声を再生」ボタンを押してください</div>
+
+                <div id="visual-morse" class="flex items-center justify-center gap-2 h-12 mb-6 text-2xl font-mono tracking-widest text-amber-300 min-h-[48px]">
+                    <!-- 動的に生成 -->
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-3 mb-6">
+                    <button id="btn-play" class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-6 py-3 rounded-xl shadow-lg transition flex items-center gap-2 transform active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        出題音声を再生
+                    </button>
+                    <button id="btn-replay" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium px-5 py-3 rounded-xl transition flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        もう一度鳴らす
+                    </button>
+                </div>
+
+                <div class="w-full max-w-md flex flex-col gap-3 pt-4 border-t border-slate-700/60">
+                    <div class="flex gap-2">
+                        <input type="text" id="input-answer" placeholder="聴き取った文字を入力（大文字・小文字対応）" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg text-white focus:outline-none focus:border-amber-500 placeholder:text-slate-500 uppercase">
+                        <button id="btn-submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-xl transition shadow">解答する</button>
+                    </div>
+                    <div id="feedback-area" class="text-sm font-medium min-h-[28px] flex items-center justify-center"></div>
+                </div>
+
+                <div class="mt-4 flex flex-col sm:flex-row items-center justify-between w-full max-w-md text-xs text-slate-400 gap-2">
+                    <div id="score-text" class="font-medium">正解数: 0 / 0 | 間違い回数: 0回</div>
+                    <button id="btn-reveal" class="text-amber-400 hover:underline">答えを見る（符号を確認）</button>
+                </div>
+
+                <div id="mistake-stats-container" class="mt-4 w-full max-w-md bg-slate-900/60 border border-slate-700/60 rounded-xl p-3 text-left hidden">
+                    <span class="text-xs font-semibold text-rose-400 block mb-1">⚠️ 間違えの多い符号ランキング</span>
+                    <div id="mistake-list" class="text-xs text-slate-300 flex flex-wrap gap-1.5">
+                        <!-- 動的挿入 -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-4 shadow-lg flex flex-col gap-2">
+                <span class="text-xs font-semibold text-slate-400">クイック入力支援</span>
+                <div id="virtual-keyboard" class="grid grid-cols-6 sm:grid-cols-12 gap-1.5">
+                    <!-- 動的生成される文字ボタン -->
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 多文字連続練習ビュー ==================== -->
+        <div id="view-sequence" class="hidden flex flex-col gap-6">
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-semibold text-slate-400">再生速度 (WPM): <span id="val-seq-wpm" class="text-amber-400 font-bold">15</span></label>
+                    <input type="range" id="input-seq-wpm" min="10" max="40" value="15" class="accent-amber-500 cursor-pointer">
+                    <div class="flex gap-1 mt-1">
+                        <button onclick="setSeqWpmValue(15)" id="btn-seq-wpm-15" class="flex-1 py-1 rounded text-xs font-bold transition bg-amber-500 text-slate-900">15</button>
+                        <button onclick="setSeqWpmValue(18)" id="btn-seq-wpm-18" class="flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">18</button>
+                        <button onclick="setSeqWpmValue(20)" id="btn-seq-wpm-20" class="flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">20</button>
+                        <button onclick="setSeqWpmValue(25)" id="btn-seq-wpm-25" class="flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">25</button>
+                    </div>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-semibold text-slate-400">サイドトーン周波数: <span id="val-seq-freq" class="text-amber-400 font-bold">700</span> Hz</label>
+                    <input type="range" id="input-seq-freq" min="400" max="1200" step="50" value="700" class="accent-amber-500 cursor-pointer">
+                </div>
+                <div class="flex flex-col gap-1.5">
+                    <label class="text-xs font-semibold text-slate-400">文字数 (連続ランダム)</label>
+                    <div class="flex gap-2">
+                        <button onclick="setSeqLength(2)" id="btn-len-2" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-900 shadow">2文字</button>
+                        <button onclick="setSeqLength(3)" id="btn-len-3" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">3文字</button>
+                        <button onclick="setSeqLength(4)" id="btn-len-4" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">4文字</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ファーンズワース間隔設定バー（連続練習） -->
+            <div class="bg-slate-800 border border-slate-700 rounded-xl px-5 py-3 shadow flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="flex flex-col flex-1">
+                    <span class="text-xs font-bold text-slate-200">ファーンズワース間隔（実効速度）: <span id="val-seq-eff-wpm" class="text-amber-400 font-bold">15</span> WPM</span>
+                    <span class="text-[11px] text-slate-400">符号自体の速さは「再生速度」のまま、文字の間隔だけをこの速度に合わせて広げます。再生速度と同じ値なら通常再生です</span>
+                </div>
+                <input type="range" id="input-seq-eff-wpm" min="5" max="40" value="15" class="accent-amber-500 cursor-pointer sm:w-56">
+            </div>
+
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 to-amber-300"></div>
+                
+                <div class="text-xs font-semibold tracking-wider text-amber-400 uppercase mb-2">多文字ランダム連続トレーニング (<span id="seq-len-label">2</span>文字)</div>
+                
+                <div id="seq-status-display" class="text-slate-300 text-sm mb-4 min-h-[24px]">「出題音声を再生」ボタンを押してください</div>
+
+                <!-- 視覚表示領域 -->
+                <div id="seq-visual-morse" class="flex flex-wrap items-center justify-center gap-2 h-16 mb-6 text-xl font-mono tracking-widest text-amber-300 max-w-xl min-h-[56px]">
+                    <!-- 動的生成 -->
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-3 mb-6">
+                    <button id="btn-seq-play" class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-6 py-3 rounded-xl shadow-lg transition flex items-center gap-2 transform active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        連続音声を再生
+                    </button>
+                    <button id="btn-seq-replay" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium px-5 py-3 rounded-xl transition flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        もう一度鳴らす
+                    </button>
+                </div>
+
+                <div class="w-full max-w-md flex flex-col gap-3 pt-4 border-t border-slate-700/60">
+                    <div class="flex gap-2">
+                        <input type="text" id="input-seq-answer" placeholder="聴き取った文字を入力（例: CW, CQ）" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-lg text-white focus:outline-none focus:border-amber-500 placeholder:text-slate-500 uppercase">
+                        <button id="btn-seq-submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-xl transition shadow">解答する</button>
+                    </div>
+                    <div id="seq-feedback-area" class="text-sm font-medium min-h-[28px] flex items-center justify-center"></div>
+                </div>
+
+                <div class="mt-4 flex items-center justify-between w-full max-w-md text-xs text-slate-400">
+                    <div id="seq-score-text" class="font-medium">正解数: 0 / 0</div>
+                    <button id="btn-seq-reveal" class="text-amber-400 hover:underline">答えを見る</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== ラバースタンプ交信ビュー ==================== -->
+        <div id="view-stamp" class="hidden flex flex-col gap-6">
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-sky-500 to-indigo-500"></div>
+                
+                <div class="text-xs font-semibold tracking-wider text-sky-400 uppercase mb-2">Rubber Stamp QSO Training (欧文ラバースタンプ)</div>
+                <p class="text-xs text-slate-400 mb-4">国際アマチュア無線交信でよく使われる定番フレーズ（CQ, 挨拶, RST, 名前, QTH, 73等）の聴き取り練習です。</p>
+
+                <!-- 再生フレーズ種別選択 -->
+                <div class="flex flex-wrap justify-center gap-2 mb-6">
+                    <button onclick="selectStampCategory('greeting')" id="btn-cat-greeting" class="px-4 py-2 rounded-xl text-xs font-medium transition bg-sky-600 text-white shadow">CQ・挨拶</button>
+                    <button onclick="selectStampCategory('report')" id="btn-cat-report" class="px-4 py-2 rounded-xl text-xs font-medium transition bg-slate-700 text-slate-300 hover:bg-slate-600">RSTレポート</button>
+                    <button onclick="selectStampCategory('info')" id="btn-cat-info" class="px-4 py-2 rounded-xl text-xs font-medium transition bg-slate-700 text-slate-300 hover:bg-slate-600">NAME・QTH・RIG</button>
+                    <button onclick="selectStampCategory('all')" id="btn-cat-all" class="px-4 py-2 rounded-xl text-xs font-medium transition bg-slate-700 text-slate-300 hover:bg-slate-600">ランダム総合</button>
+                </div>
+
+                <div id="stamp-status" class="text-slate-300 text-sm mb-4 min-h-[24px]">下のボタンを押してラバースタンプ音声を再生してください</div>
+
+                <!-- 視覚表示領域 -->
+                <div id="stamp-visual-morse" class="flex flex-wrap items-center justify-center gap-1.5 h-20 mb-6 text-xl font-mono tracking-widest text-sky-300 max-w-xl min-h-[64px]">
+                    <!-- 動的生成 -->
+                </div>
+
+                <div class="flex flex-wrap justify-center gap-3 mb-6">
+                    <button id="btn-stamp-play" class="bg-sky-500 hover:bg-sky-400 text-slate-900 font-bold px-6 py-3 rounded-xl shadow-lg transition flex items-center gap-2 transform active:scale-95">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                        フレーズ音声を再生
+                    </button>
+                    <button id="btn-stamp-replay" class="bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium px-5 py-3 rounded-xl transition flex items-center gap-2">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        もう一度鳴らす
+                    </button>
+                </div>
+
+                <div class="w-full max-w-lg flex flex-col gap-3 pt-4 border-t border-slate-700/60">
+                    <div class="flex gap-2">
+                        <input type="text" id="input-stamp-answer" placeholder="聴き取った文章を入力（例: UR RST 599 BK）" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-4 py-3 text-center text-base text-white focus:outline-none focus:border-sky-500 placeholder:text-slate-500 uppercase">
+                        <button id="btn-stamp-submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 rounded-xl transition shadow">解答する</button>
+                    </div>
+                    <div id="stamp-feedback" class="text-sm font-medium min-h-[28px] flex items-center justify-center"></div>
+                </div>
+
+                <div class="mt-4 flex items-center justify-between w-full max-w-lg text-xs text-slate-400">
+                    <div id="stamp-score-text" class="font-medium">正解数: 0 / 0</div>
+                    <button id="btn-stamp-reveal" class="text-sky-400 hover:underline">答えを見る</button>
+                </div>
+            </div>
+
+            <!-- ラバースタンプ表現の解説カード -->
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-lg">
+                <h3 class="text-sm font-bold text-sky-400 mb-2">💡 欧文ラバースタンプ交信とは？</h3>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    国際アマチュア無線のCW交信において、世界中で標準的に使用されている定型交信スタイルです。「CQ CQ CQ DE JA1YAA K」や「UR RST 599 5NN」、「GM OM TNX FER CALL」、「73 ES CUL SK」など、モールス短縮略号と英数字を組み合わせたフレーズを聴き取ります。
+                </p>
+            </div>
+        </div>
+
+        <!-- ==================== 符号表ビュー ==================== -->
+        <div id="view-table" class="hidden flex flex-col gap-4">
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl">
+                <h2 class="text-lg font-bold mb-4 text-amber-400 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                    欧文モールス符号表（ITU 国際標準規格 準拠）
+                </h2>
+                <p class="text-xs text-slate-400 mb-4">※「・」は短点（dit）、「−」は長点（dah）を表します。</p>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse" id="morse-table-content">
+                        <!-- 動的挿入 -->
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="bg-slate-800 border-t border-slate-700 py-3 text-center text-xs text-slate-400">
+        <p>欧文モールス聴き取り練習アプリ - ITU International Morse Code Trainer & Rubber Stamp QSO</p>
+    </footer>
+
+    <script>
+        // ITU 国際標準 欧文モールス符号定義（0: 短点, 1: 長点）
+        const englishMorseMap = {
+            "A": "01",      "B": "1000",    "C": "1010",    "D": "100",     "E": "0",
+            "F": "0010",    "G": "110",     "H": "0000",    "I": "00",      "J": "0111",
+            "K": "101",     "L": "0100",    "M": "11",      "N": "10",      "O": "111",
+            "P": "0110",    "Q": "1101",    "R": "010",     "S": "000",     "T": "1",
+            "U": "001",     "V": "0001",    "W": "011",     "X": "1001",    "Y": "1011",
+            "Z": "1100",
+
+            // 数字符号（5単位規格）
+            "1": "01111",   // ・−−−−
+            "2": "00111",   // ・・−−−
+            "3": "00011",   // ・・・−−
+            "4": "00001",   // ・・・・−
+            "5": "00000",   // ・・・・・
+            "6": "10000",   // −・・・・
+            "7": "11000",   // −−・・・
+            "8": "11100",   // −−−・・
+            "9": "11110",   // −−−−・
+            "0": "11111",   // −−−−−
+
+            // 特殊符号・欧文主要記号
+            ".": "010101",  // 句点 (Period / AAA)
+            ",": "110011",  // 読点 (Comma / MIM)
+            "?": "001100",  // 疑問符 (Question Mark / IMI)
+            "/": "10010",   // 斜線 (Slash / DN)
+            "=": "10001",   // 等号 (BT)
+            "@": "011010"   // アットマーク (AC)
+        };
+
+        // 欧文ラバースタンプ交信の定番フレーズ集
+        const rubberStampPhrases = {
+            greeting: [
+                "CQ CQ CQ DE JA1YAA K",
+                "GM OM TNX FER CALL",
+                "GA OM UR 5NN BK",
+                "GE OM HW ARE U",
+                "TNX QSO ES 73 CUL SK"
+            ],
+            report: [
+                "UR RST 599 5NN BK",
+                "UR RST 579 579",
+                "UR SIG IS QSB BT",
+                "MY RIG IS 100W"
+            ],
+            info: [
+                "MY NAME IS TARO",
+                "MY QTH IS TOKYO JAPAN",
+                "MY RIG IS IC7300",
+                "MY ANT IS DIPOLE"
+            ]
+        };
+
+        const basicKeys = ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"];
+        const numberKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
+        const specialKeys = [".", ",", "?", "/", "=", "@"];
+        const allAlphaKeys = [...basicKeys, ...numberKeys];
+
+        const symbolToggleState = {
+            ".": false,
+            ",": false,
+            "?": false,
+            "/": false,
+            "=": false,
+            "@": false
+        };
+
+        const mistakeStats = {};
+
+        let currentWpm = 15; // 初期設定15 WPM
+        let currentEffWpm = 15; // ファーンズワース実効速度（初期値は符号速度と同じ＝通常再生）
+        let currentFreq = 700;
+        let currentTargetChar = "";
+        
+        let mistakeRetryQueue = []; // 間違いの再出題キュー
+        
+        let currentSeqLength = 2;
+        let currentTargetSequence = [];
+
+        let currentStampCategory = "greeting";
+        let currentStampPhrase = "";
+
+        let audioCtx = null;
+        let isPlaying = false;
+        let scoreTotal = 0;
+        let scoreCorrect = 0;
+        let errorCount = 0;
+
+        let seqScoreTotal = 0;
+        let seqScoreCorrect = 0;
+
+        let stampScoreTotal = 0;
+        let stampScoreCorrect = 0;
+
+        const inputWpm = document.getElementById('input-wpm');
+        const valWpm = document.getElementById('val-wpm');
+        const inputFreq = document.getElementById('input-freq');
+        const valFreq = document.getElementById('val-freq');
+        const selectRange = document.getElementById('select-range');
+        const symbolTogglesContainer = document.getElementById('symbol-toggles');
+        const toggleVisualCue = document.getElementById('toggle-visual-cue');
+        
+        const btnPlay = document.getElementById('btn-play');
+        const btnReplay = document.getElementById('btn-replay');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnReveal = document.getElementById('btn-reveal');
+        const inputAnswer = document.getElementById('input-answer');
+        const feedbackArea = document.getElementById('feedback-area');
+        const statusDisplay = document.getElementById('status-display');
+        const visualMorse = document.getElementById('visual-morse');
+        const scoreText = document.getElementById('score-text');
+        const virtualKeyboard = document.getElementById('virtual-keyboard');
+        const morseTableContent = document.getElementById('morse-table-content');
+        const mistakeStatsContainer = document.getElementById('mistake-stats-container');
+        const mistakeList = document.getElementById('mistake-list');
+
+        const inputSeqWpm = document.getElementById('input-seq-wpm');
+        const valSeqWpm = document.getElementById('val-seq-wpm');
+        const inputSeqFreq = document.getElementById('input-seq-freq');
+        const valSeqFreq = document.getElementById('val-seq-freq');
+        const inputEffWpm = document.getElementById('input-eff-wpm');
+        const valEffWpm = document.getElementById('val-eff-wpm');
+        const inputSeqEffWpm = document.getElementById('input-seq-eff-wpm');
+        const valSeqEffWpm = document.getElementById('val-seq-eff-wpm');
+        const seqLenLabel = document.getElementById('seq-len-label');
+        const btnSeqPlay = document.getElementById('btn-seq-play');
+        const btnSeqReplay = document.getElementById('btn-seq-replay');
+        const btnSeqSubmit = document.getElementById('btn-seq-submit');
+        const btnSeqReveal = document.getElementById('btn-seq-reveal');
+        const inputSeqAnswer = document.getElementById('input-seq-answer');
+        const seqFeedbackArea = document.getElementById('seq-feedback-area');
+        const seqStatusDisplay = document.getElementById('seq-status-display');
+        const seqVisualMorse = document.getElementById('seq-visual-morse');
+        const seqScoreText = document.getElementById('seq-score-text');
+
+        const btnStampPlay = document.getElementById('btn-stamp-play');
+        const btnStampReplay = document.getElementById('btn-stamp-replay');
+        const btnStampSubmit = document.getElementById('btn-stamp-submit');
+        const btnStampReveal = document.getElementById('btn-stamp-reveal');
+        const inputStampAnswer = document.getElementById('input-stamp-answer');
+        const stampFeedback = document.getElementById('stamp-feedback');
+        const stampStatus = document.getElementById('stamp-status');
+        const stampVisualMorse = document.getElementById('stamp-visual-morse');
+        const stampScoreText = document.getElementById('stamp-score-text');
+
+        window.setWpmValue = function(wpm) {
+            currentWpm = wpm;
+            inputWpm.value = wpm;
+            valWpm.textContent = wpm;
+            [15, 18, 20, 25].forEach(val => {
+                const btn = document.getElementById(`btn-wpm-${val}`);
+                if (val === wpm) {
+                    btn.className = "flex-1 py-1 rounded text-xs font-bold transition bg-amber-500 text-slate-900";
+                } else {
+                    btn.className = "flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600";
+                }
+            });
+        };
+
+        window.setSeqWpmValue = function(wpm) {
+            currentWpm = wpm;
+            inputSeqWpm.value = wpm;
+            valSeqWpm.textContent = wpm;
+            inputWpm.value = wpm;
+            valWpm.textContent = wpm;
+            [15, 18, 20, 25].forEach(val => {
+                const btn = document.getElementById(`btn-seq-wpm-${val}`);
+                if (val === wpm) {
+                    btn.className = "flex-1 py-1 rounded text-xs font-bold transition bg-amber-500 text-slate-900";
+                } else {
+                    btn.className = "flex-1 py-1 rounded text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600";
+                }
+            });
+        };
+
+        inputWpm.addEventListener('input', (e) => {
+            currentWpm = parseInt(e.target.value);
+            valWpm.textContent = currentWpm;
+            inputSeqWpm.value = currentWpm;
+            valSeqWpm.textContent = currentWpm;
+        });
+
+        inputFreq.addEventListener('input', (e) => {
+            currentFreq = parseInt(e.target.value);
+            valFreq.textContent = currentFreq;
+            inputSeqFreq.value = currentFreq;
+            valSeqFreq.textContent = currentFreq;
+        });
+
+        inputSeqWpm.addEventListener('input', (e) => {
+            currentWpm = parseInt(e.target.value);
+            valSeqWpm.textContent = currentWpm;
+            inputWpm.value = currentWpm;
+            valWpm.textContent = currentWpm;
+        });
+
+        inputSeqFreq.addEventListener('input', (e) => {
+            currentFreq = parseInt(e.target.value);
+            valSeqFreq.textContent = currentFreq;
+            inputFreq.value = currentFreq;
+            valFreq.textContent = currentFreq;
+        });
+
+        inputEffWpm.addEventListener('input', (e) => {
+            currentEffWpm = parseInt(e.target.value);
+            valEffWpm.textContent = currentEffWpm;
+            inputSeqEffWpm.value = currentEffWpm;
+            valSeqEffWpm.textContent = currentEffWpm;
+        });
+
+        inputSeqEffWpm.addEventListener('input', (e) => {
+            currentEffWpm = parseInt(e.target.value);
+            valSeqEffWpm.textContent = currentEffWpm;
+            inputEffWpm.value = currentEffWpm;
+            valEffWpm.textContent = currentEffWpm;
+        });
+
+        function initSymbolToggles() {
+            symbolTogglesContainer.innerHTML = "";
+            specialKeys.forEach(key => {
+                const isEnabled = symbolToggleState[key];
+                const label = document.createElement('label');
+                label.className = `flex items-center justify-between p-2 rounded-xl border cursor-pointer transition text-xs ${isEnabled ? 'bg-amber-500/10 border-amber-500 text-amber-300' : 'bg-slate-900 border-slate-700 text-slate-400 hover:border-slate-600'}`;
+                
+                label.innerHTML = `
+                    <span class="font-medium font-mono">${key}</span>
+                    <input type="checkbox" ${isEnabled ? 'checked' : ''} class="accent-amber-500 cursor-pointer">
+                `;
+                
+                label.querySelector('input').addEventListener('change', (e) => {
+                    symbolToggleState[key] = e.target.checked;
+                    initSymbolToggles();
+                });
+                
+                symbolTogglesContainer.appendChild(label);
+            });
+        }
+
+        window.switchTab = function(tab) {
+            const trainerView = document.getElementById('view-trainer');
+            const sequenceView = document.getElementById('view-sequence');
+            const stampView = document.getElementById('view-stamp');
+            const tableView = document.getElementById('view-table');
+            const tabTrainer = document.getElementById('tab-trainer');
+            const tabSequence = document.getElementById('tab-sequence');
+            const tabStamp = document.getElementById('tab-stamp');
+            const tabTable = document.getElementById('tab-table');
+
+            trainerView.classList.add('hidden');
+            sequenceView.classList.add('hidden');
+            stampView.classList.add('hidden');
+            tableView.classList.add('hidden');
+            tabTrainer.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white";
+            tabSequence.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white";
+            tabStamp.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white";
+            tabTable.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition text-slate-400 hover:text-white";
+
+            if (tab === 'trainer') {
+                trainerView.classList.remove('hidden');
+                tabTrainer.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition bg-amber-500 text-slate-900 shadow";
+            } else if (tab === 'sequence') {
+                sequenceView.classList.remove('hidden');
+                tabSequence.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition bg-amber-500 text-slate-900 shadow";
+                if (currentTargetSequence.length === 0) {
+                    nextSequenceQuestion();
+                }
+            } else if (tab === 'stamp') {
+                stampView.classList.remove('hidden');
+                tabStamp.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition bg-sky-500 text-slate-900 shadow";
+                if (!currentStampPhrase) {
+                    nextStampPhraseOnly();
+                }
+            } else {
+                tableView.classList.remove('hidden');
+                tabTable.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition bg-amber-500 text-slate-900 shadow";
+                renderMorseTable();
+            }
+        };
+
+        window.setSeqLength = function(len) {
+            currentSeqLength = len;
+            seqLenLabel.textContent = len;
+            [2, 3, 4].forEach(l => {
+                const btn = document.getElementById(`btn-len-${l}`);
+                if (l === len) {
+                    btn.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-900 shadow";
+                } else {
+                    btn.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600";
+                }
+            });
+            nextSequenceQuestion();
+        };
+
+        window.selectStampCategory = function(cat) {
+            currentStampCategory = cat;
+            ['greeting', 'report', 'info', 'all'].forEach(c => {
+                const btn = document.getElementById(`btn-cat-${c}`);
+                if (c === cat) {
+                    btn.className = "px-4 py-2 rounded-xl text-xs font-medium transition bg-sky-600 text-white shadow";
+                } else {
+                    btn.className = "px-4 py-2 rounded-xl text-xs font-medium transition bg-slate-700 text-slate-300 hover:bg-slate-600";
+                }
+            });
+            nextStampPhraseOnly();
+        };
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playFeedbackSound(isCorrect) {
+            initAudioContext();
+            const now = audioCtx.currentTime;
+
+            if (isCorrect) {
+                const notes = [523.25, 783.99];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+                    gain.gain.setValueAtTime(0, now + idx * 0.1);
+                    gain.gain.linearRampToValueAtTime(0.2, now + idx * 0.1 + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.25);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.25);
+                });
+            } else {
+                const notes = [185.00, 164.81];
+                notes.forEach((freq, idx) => {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.12);
+                    gain.gain.setValueAtTime(0, now + idx * 0.12);
+                    gain.gain.linearRampToValueAtTime(0.25, now + idx * 0.12 + 0.01);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now + idx * 0.12);
+                    osc.stop(now + idx * 0.12 + 0.3);
+                });
+            }
+        }
+
+        async function playMorseString(morseStr, onSymbolPlay = null) {
+            if (isPlaying) return;
+            isPlaying = true;
+            initAudioContext();
+
+            const dotDuration = 1.2 / currentWpm;
+            // ファーンズワース間隔: 符号要素は符号速度、文字間隔・語間隔は実効速度の単位で計算
+            const gapUnit = 1.2 / Math.min(currentEffWpm, currentWpm);
+            const now = audioCtx.currentTime + 0.05;
+            let cursor = now;
+
+            const scheduleItems = [];
+            let prevWasSpace = false;
+            for (let i = 0; i < morseStr.length; i++) {
+                const char = morseStr[i];
+                if (char === '0' || char === '1') {
+                    const duration = (char === '1') ? dotDuration * 3 : dotDuration;
+                    scheduleItems.push({ type: 'tone', start: cursor, duration, symbolIndex: i });
+                    cursor += duration;
+                    cursor += dotDuration;
+                    prevWasSpace = false;
+                } else if (char === ' ') {
+                    if (prevWasSpace) {
+                        // 語間隔: 合計7単位になるよう追加
+                        cursor += gapUnit * 4;
+                    } else {
+                        // 文字間隔: 合計3単位（実効速度基準）になるよう追加
+                        cursor += (gapUnit * 3 - dotDuration);
+                    }
+                    prevWasSpace = true;
+                }
+            }
+
+            const masterGain = audioCtx.createGain();
+            masterGain.gain.setValueAtTime(1, now);
+            masterGain.connect(audioCtx.destination);
+
+            scheduleItems.forEach(item => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                const attackRelease = 0.006;
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(currentFreq, item.start);
+
+                gain.gain.setValueAtTime(0, item.start);
+                gain.gain.linearRampToValueAtTime(0.25, item.start + attackRelease);
+                gain.gain.setValueAtTime(0.25, item.start + item.duration - attackRelease);
+                gain.gain.linearRampToValueAtTime(0, item.start + item.duration);
+
+                osc.connect(gain);
+                gain.connect(masterGain);
+
+                osc.start(item.start);
+                osc.stop(item.start + item.duration);
+
+                if (onSymbolPlay) {
+                    const delayMs = (item.start - audioCtx.currentTime) * 1000;
+                    setTimeout(() => {
+                        if (isPlaying) onSymbolPlay(item.symbolIndex, morseStr[item.symbolIndex]);
+                    }, Math.max(0, delayMs));
+                }
+            });
+
+            const totalDurationMs = (cursor - audioCtx.currentTime) * 1000;
+            await new Promise(resolve => setTimeout(resolve, Math.max(0, totalDurationMs)));
+            isPlaying = false;
+        }
+
+        function nextQuestion() {
+            if (mistakeRetryQueue.length > 0) {
+                currentTargetChar = mistakeRetryQueue.shift();
+                statusDisplay.textContent = `⚠️ 間違いの復習出題（残り ${mistakeRetryQueue.length + 1}回）`;
+                feedbackArea.textContent = "";
+                inputAnswer.value = "";
+                visualMorse.innerHTML = `<span class="text-slate-500 text-sm">（再生ボタンを押すとここに表示されます）</span>`;
+                playTargetChar();
+                return;
+            }
+
+            const range = selectRange.value;
+            let targetPool = (range === 'basic') ? [...basicKeys] : [...allAlphaKeys];
+            
+            specialKeys.forEach(key => {
+                if (symbolToggleState[key]) {
+                    targetPool.push(key);
+                }
+            });
+
+            if (targetPool.length === 0) {
+                statusDisplay.textContent = "出題可能な文字がありません。出題範囲または特殊符号トグルを有効にしてください。";
+                visualMorse.innerHTML = "";
+                currentTargetChar = "";
+                return;
+            }
+
+            currentTargetChar = targetPool[Math.floor(Math.random() * targetPool.length)];
+            
+            statusDisplay.textContent = "音声を再生しました。文字を聴き取ってください。";
+            feedbackArea.textContent = "";
+            inputAnswer.value = "";
+            visualMorse.innerHTML = `<span class="text-slate-500 text-sm">（再生ボタンを押すとここに表示されます）</span>`;
+            
+            playTargetChar();
+        }
+
+        async function playTargetChar() {
+            if (isPlaying || !currentTargetChar) return;
+            const morse = englishMorseMap[currentTargetChar];
+            if (!morse) return;
+
+            statusDisplay.textContent = "再生中...";
+            visualMorse.innerHTML = "";
+
+            const isVisualEnabled = toggleVisualCue.checked;
+            const symbolElements = [];
+
+            if (isVisualEnabled) {
+                for (let i = 0; i < morse.length; i++) {
+                    const span = document.createElement('span');
+                    span.textContent = morse[i] === '0' ? '・' : '−';
+                    span.className = "opacity-30 transition-opacity duration-150";
+                    visualMorse.appendChild(span);
+                    symbolElements.push(span);
+                }
+            } else {
+                visualMorse.innerHTML = `<span class="text-slate-500 text-xs italic">（耳での聴き取りトレーニング中：視覚ヒント非表示）</span>`;
+            }
+
+            const dotDurationMs = (1.2 / currentWpm) * 1000;
+
+            await playMorseString(morse, (index, char) => {
+                if (isVisualEnabled && symbolElements[index]) {
+                    symbolElements[index].classList.remove('opacity-30');
+                    symbolElements[index].classList.add('opacity-100', 'text-amber-400', 'scale-125');
+                    setTimeout(() => {
+                        if (symbolElements[index]) {
+                            symbolElements[index].classList.remove('scale-125');
+                        }
+                    }, dotDurationMs / 2);
+                }
+            });
+
+            statusDisplay.textContent = "再生終了。解答を入力してください。";
+        }
+
+        function nextSequenceQuestion() {
+            const range = selectRange.value;
+            let targetPool = (range === 'basic') ? [...basicKeys] : [...allAlphaKeys];
+            specialKeys.forEach(key => {
+                if (symbolToggleState[key]) {
+                    targetPool.push(key);
+                }
+            });
+
+            currentTargetSequence = [];
+            for (let i = 0; i < currentSeqLength; i++) {
+                const randChar = targetPool[Math.floor(Math.random() * targetPool.length)];
+                currentTargetSequence.push(randChar);
+            }
+
+            seqStatusDisplay.textContent = "連続音声を再生しました。文字を聴き取ってください。";
+            seqFeedbackArea.textContent = "";
+            inputSeqAnswer.value = "";
+            renderSeqVisualPreview(false);
+            playSequenceAudio();
+        }
+
+        function renderSeqVisualPreview(reveal) {
+            seqVisualMorse.innerHTML = "";
+            const isVisualEnabled = toggleVisualCue.checked;
+
+            currentTargetSequence.forEach(char => {
+                const morse = englishMorseMap[char] || "";
+                const box = document.createElement('div');
+                box.className = "flex flex-col items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-700/60 min-w-[40px]";
+                
+                let visualHtml = morse.split('').map(s => s === '0' ? '・' : '−').join('');
+                box.innerHTML = `
+                    <span class="text-xs font-mono text-amber-300 tracking-tighter">${isVisualEnabled || reveal ? visualHtml : '••••'}</span>
+                    <span class="text-sm font-bold text-slate-200">${reveal ? char : '？'}</span>
+                `;
+                seqVisualMorse.appendChild(box);
+            });
+        }
+
+        async function playSequenceAudio() {
+            if (isPlaying || currentTargetSequence.length === 0) return;
+            seqStatusDisplay.textContent = "連続再生中...";
+
+            let combinedMorseArray = [];
+            currentTargetSequence.forEach(char => {
+                const m = englishMorseMap[char];
+                if (m) combinedMorseArray.push(m);
+            });
+
+            const fullMorseStr = combinedMorseArray.join(" ");
+            await playMorseString(fullMorseStr);
+            seqStatusDisplay.textContent = "再生終了。解答を入力してください。";
+        }
+
+        function checkSequenceAnswer() {
+            if (currentTargetSequence.length === 0) {
+                nextSequenceQuestion();
+                return;
+            }
+
+            const rawUserAns = inputSeqAnswer.value.trim();
+            const normalizedAns = normalizeInput(rawUserAns);
+            const targetStr = currentTargetSequence.join("");
+
+            seqScoreTotal++;
+
+            if (normalizedAns === targetStr) {
+                seqScoreCorrect++;
+                playFeedbackSound(true);
+                seqFeedbackArea.innerHTML = `<span class="text-emerald-400 font-bold text-base flex items-center gap-1">✨ 正解！ （答え: ${targetStr}）</span>`;
+                renderSeqVisualPreview(true);
+                setTimeout(nextSequenceQuestion, 2000);
+            } else {
+                playFeedbackSound(false);
+                seqFeedbackArea.innerHTML = `<span class="text-rose-400 font-bold text-base flex items-center gap-1">❌ 残念！正解は 「${targetStr}」 でした</span>`;
+                renderSeqVisualPreview(true);
+                setTimeout(nextSequenceQuestion, 3000);
+            }
+            updateSeqScoreDisplay();
+        }
+
+        function updateSeqScoreDisplay() {
+            const acc = seqScoreTotal > 0 ? Math.round((seqScoreCorrect/seqScoreTotal)*100) : 0;
+            seqScoreText.textContent = `正解数: ${seqScoreCorrect} / ${seqScoreTotal} (${acc}%)`;
+        }
+
+        // 大文字変換および全角/半角英数字の正規化
+        function normalizeInput(str) {
+            let converted = str.toUpperCase();
+            converted = converted.replace(/[Ａ-Ｚａ-ｚ０-９]/g, function(s) {
+                return String.fromCharCode(s.charCodeAt(0) - 0xFEE0);
+            });
+            return converted;
+        }
+
+        function checkAnswer() {
+            if (!currentTargetChar) {
+                nextQuestion();
+                return;
+            }
+
+            const rawUserAns = inputAnswer.value.trim();
+            const normalizedAns = normalizeInput(rawUserAns);
+
+            scoreTotal++;
+
+            if (normalizedAns === currentTargetChar) {
+                scoreCorrect++;
+                playFeedbackSound(true);
+                feedbackArea.innerHTML = `<span class="text-emerald-400 font-bold text-base flex items-center gap-1">✨ 正解！ （答え: ${currentTargetChar}）</span>`;
+                setTimeout(nextQuestion, 1500);
+            } else {
+                errorCount++;
+                mistakeStats[currentTargetChar] = (mistakeStats[currentTargetChar] || 0) + 1;
+                updateMistakeStatsDisplay();
+
+                mistakeRetryQueue.push(currentTargetChar, currentTargetChar, currentTargetChar);
+
+                playFeedbackSound(false);
+                feedbackArea.innerHTML = `<span class="text-rose-400 font-bold text-base flex items-center gap-1">❌ 残念！正解は 「${currentTargetChar}」 でした（復習出題します）</span>`;
+                setTimeout(nextQuestion, 2200);
+            }
+            updateScoreDisplay();
+        }
+
+        function updateScoreDisplay() {
+            const accuracy = scoreTotal > 0 ? Math.round((scoreCorrect/scoreTotal)*100) : 0;
+            scoreText.textContent = `正解数: ${scoreCorrect} / ${scoreTotal} (${accuracy}%) | 間違い回数: ${errorCount}回`;
+        }
+
+        function updateMistakeStatsDisplay() {
+            const sortedMistakes = Object.entries(mistakeStats).sort((a, b) => b[1] - a[1]);
+            if (sortedMistakes.length > 0) {
+                mistakeStatsContainer.classList.remove('hidden');
+                mistakeList.innerHTML = "";
+                sortedMistakes.slice(0, 5).forEach(([char, count]) => {
+                    const badge = document.createElement('span');
+                    badge.className = "bg-rose-950/80 border border-rose-800/60 text-rose-300 px-2 py-0.5 rounded-lg text-xs font-medium";
+                    badge.textContent = `${char}: ${count}回`;
+                    mistakeList.appendChild(badge);
+                });
+            } else {
+                mistakeStatsContainer.classList.add('hidden');
+            }
+        }
+
+        function getPhraseUnits(phrase) {
+            let units = [];
+            for (let i = 0; i < phrase.length; i++) {
+                const char = phrase[i];
+                if (char === ' ') {
+                    units.push({ display: '␣', morseArr: [] });
+                } else {
+                    units.push({ display: char, morseArr: [englishMorseMap[char] || ""] });
+                }
+            }
+            return units;
+        }
+
+        function getPhraseMorseSequence(phrase) {
+            let units = getPhraseUnits(phrase);
+            let sequenceArr = [];
+            units.forEach(u => {
+                if (u.display === '␣') {
+                    sequenceArr.push(" ");
+                } else {
+                    u.morseArr.forEach(m => {
+                        if (m) sequenceArr.push(m);
+                    });
+                }
+            });
+            return sequenceArr.join(" ");
+        }
+
+        function nextStampPhraseOnly() {
+            let pool = [];
+            if (currentStampCategory === 'all') {
+                pool = [...rubberStampPhrases.greeting, ...rubberStampPhrases.report, ...rubberStampPhrases.info];
+            } else {
+                pool = rubberStampPhrases[currentStampCategory];
+            }
+
+            currentStampPhrase = pool[Math.floor(Math.random() * pool.length)];
+            stampStatus.textContent = "「フレーズ音声を再生」ボタンを押してください";
+            stampFeedback.textContent = "";
+            inputStampAnswer.value = "";
+            renderStampVisualPreview(false);
+        }
+
+        function nextStampPhrase() {
+            let pool = [];
+            if (currentStampCategory === 'all') {
+                pool = [...rubberStampPhrases.greeting, ...rubberStampPhrases.report, ...rubberStampPhrases.info];
+            } else {
+                pool = rubberStampPhrases[currentStampCategory];
+            }
+
+            currentStampPhrase = pool[Math.floor(Math.random() * pool.length)];
+            stampStatus.textContent = "ラバースタンプ音声を再生しました。";
+            stampFeedback.textContent = "";
+            inputStampAnswer.value = "";
+            renderStampVisualPreview(false);
+            playStampPhraseAudio();
+        }
+
+        function renderStampVisualPreview(reveal) {
+            stampVisualMorse.innerHTML = "";
+            const isVisualEnabled = toggleVisualCue.checked;
+            let units = getPhraseUnits(currentStampPhrase);
+
+            units.forEach(unit => {
+                if (unit.display === '␣') {
+                    const spaceBox = document.createElement('div');
+                    spaceBox.className = "w-4";
+                    stampVisualMorse.appendChild(spaceBox);
+                    return;
+                }
+
+                const box = document.createElement('div');
+                box.className = "flex flex-col items-center bg-slate-900/80 px-2 py-1.5 rounded border border-slate-700/60 min-w-[36px]";
+                
+                let visualHtml = "";
+                unit.morseArr.forEach(m => {
+                    if (m) {
+                        visualHtml += m.split('').map(s => s === '0' ? '・' : '−').join('') + " ";
+                    }
+                });
+
+                box.innerHTML = `
+                    <span class="text-xs font-mono text-sky-300 tracking-tighter">${isVisualEnabled || reveal ? visualHtml.trim() : '••'}</span>
+                    <span class="text-xs font-bold text-slate-300">${reveal ? unit.display : '？'}</span>
+                `;
+                stampVisualMorse.appendChild(box);
+            });
+        }
+
+        async function playStampPhraseAudio() {
+            if (isPlaying || !currentStampPhrase) return;
+            stampStatus.textContent = "フレーズ再生中...";
+            
+            const fullMorseSequence = getPhraseMorseSequence(currentStampPhrase);
+            await playMorseString(fullMorseSequence);
+            stampStatus.textContent = "再生終了。聴き取った文章を入力してください。";
+        }
+
+        function checkStampAnswer() {
+            if (!currentStampPhrase) return;
+            const userAns = normalizeInput(inputStampAnswer.value.trim());
+            stampScoreTotal++;
+
+            if (userAns === currentStampPhrase) {
+                stampScoreCorrect++;
+                playFeedbackSound(true);
+                stampFeedback.innerHTML = `<span class="text-emerald-400 font-bold text-base">✨ 正解！素晴らしいリスニング力です！</span>`;
+                renderStampVisualPreview(true);
+                setTimeout(nextStampPhrase, 2200);
+            } else {
+                playFeedbackSound(false);
+                stampFeedback.innerHTML = `<span class="text-rose-400 font-bold text-base">❌ 正解は 「${currentStampPhrase}」 でした</span>`;
+                renderStampVisualPreview(true);
+                setTimeout(nextStampPhrase, 3000);
+            }
+            updateStampScoreDisplay();
+        }
+
+        function updateStampScoreDisplay() {
+            const acc = stampScoreTotal > 0 ? Math.round((stampScoreCorrect/stampScoreTotal)*100) : 0;
+            stampScoreText.textContent = `正解数: ${stampScoreCorrect} / ${stampScoreTotal} (${acc}%)`;
+        }
+
+        function initVirtualKeyboard() {
+            virtualKeyboard.innerHTML = "";
+            basicKeys.forEach(char => {
+                const btn = document.createElement('button');
+                btn.textContent = char;
+                btn.className = "bg-slate-700 hover:bg-slate-600 active:bg-amber-500 active:text-slate-900 text-slate-200 font-medium py-2 rounded-lg text-sm transition font-mono";
+                btn.onclick = () => {
+                    inputAnswer.value += char;
+                    inputAnswer.focus();
+                };
+                virtualKeyboard.appendChild(btn);
+            });
+            
+            numberKeys.forEach(char => {
+                const btn = document.createElement('button');
+                btn.textContent = char;
+                btn.className = "bg-sky-900/40 hover:bg-sky-900/60 active:bg-sky-500 active:text-slate-900 text-sky-200 font-medium py-2 rounded-lg text-sm transition border border-sky-700/50 font-mono";
+                btn.onclick = () => {
+                    inputAnswer.value += char;
+                    inputAnswer.focus();
+                };
+                virtualKeyboard.appendChild(btn);
+            });
+
+            specialKeys.forEach(char => {
+                const btn = document.createElement('button');
+                btn.textContent = char;
+                btn.className = "bg-amber-900/40 hover:bg-amber-900/60 active:bg-amber-500 active:text-slate-900 text-amber-200 font-medium py-2 rounded-lg text-xs transition border border-amber-700/50 font-mono";
+                btn.onclick = () => {
+                    inputAnswer.value += char;
+                    inputAnswer.focus();
+                };
+                virtualKeyboard.appendChild(btn);
+            });
+        }
+
+        function renderMorseTable() {
+            let html = `<thead><tr class="border-b border-slate-700 text-slate-400 text-xs"><th class="py-2 px-3">文字・記号</th><th class="py-2 px-3">モールス符号</th><th class="py-2 px-3">視覚表現</th><th class="py-2 px-3">操作</th></tr></thead><tbody>`;
+            
+            for (const [char, morse] of Object.entries(englishMorseMap)) {
+                const visual = morse.split('').map(s => s === '0' ? '・' : '−').join(' ');
+                html += `<tr class="border-b border-slate-700/50 hover:bg-slate-700/30 text-sm">
+                    <td class="py-2 px-3 font-bold text-amber-400 font-mono">${char}</td>
+                    <td class="py-2 px-3 font-mono text-slate-300">${morse}</td>
+                    <td class="py-2 px-3 font-mono tracking-wider text-amber-200">${visual}</td>
+                    <td class="py-2 px-3"><button onclick="playSpecificMorse('${morse}')" class="bg-slate-700 hover:bg-slate-600 px-3 py-1 rounded text-xs text-slate-200 transition">試聴</button></td>
+                </tr>`;
+            }
+            html += `</tbody>`;
+            morseTableContent.innerHTML = html;
+        }
+
+        window.playSpecificMorse = async function(morse) {
+            if (isPlaying) return;
+            await playMorseString(morse);
+        };
+
+        btnPlay.addEventListener('click', () => {
+            if (!currentTargetChar) nextQuestion();
+            else playTargetChar();
+        });
+        btnReplay.addEventListener('click', () => { if (currentTargetChar) playTargetChar(); });
+        btnSubmit.addEventListener('click', checkAnswer);
+        inputAnswer.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkAnswer(); });
+        btnReveal.addEventListener('click', () => {
+            if (currentTargetChar) {
+                const morse = englishMorseMap[currentTargetChar];
+                const visual = morse.split('').map(s => s === '0' ? '・' : '−').join(' ');
+                feedbackArea.innerHTML = `<span class="text-amber-400 font-medium">ヒント: 「${currentTargetChar}」 (${visual})</span>`;
+            }
+        });
+
+        btnSeqPlay.addEventListener('click', playSequenceAudio);
+        btnSeqReplay.addEventListener('click', playSequenceAudio);
+        btnSeqSubmit.addEventListener('click', checkSequenceAnswer);
+        inputSeqAnswer.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkSequenceAnswer(); });
+        btnSeqReveal.addEventListener('click', () => {
+            if (currentTargetSequence.length > 0) {
+                renderSeqVisualPreview(true);
+                seqFeedbackArea.innerHTML = `<span class="text-amber-400 font-medium">答え: ${currentTargetSequence.join("")}</span>`;
+            }
+        });
+
+        btnStampPlay.addEventListener('click', playStampPhraseAudio);
+        btnStampReplay.addEventListener('click', playStampPhraseAudio);
+        btnStampSubmit.addEventListener('click', checkStampAnswer);
+        inputStampAnswer.addEventListener('keydown', (e) => { if (e.key === 'Enter') checkStampAnswer(); });
+        btnStampReveal.addEventListener('click', () => {
+            if (currentStampPhrase) {
+                renderStampVisualPreview(true);
+                stampFeedback.innerHTML = `<span class="text-sky-400 font-medium">答え: ${currentStampPhrase}</span>`;
+            }
+        });
+
+        initSymbolToggles();
+        initVirtualKeyboard();
+        nextQuestion();
+    </script>
+</body>
+</html>
