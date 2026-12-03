@@ -34,6 +34,18 @@
 
     <main class="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6 overflow-y-auto">
         
+        <!-- ==================== モード切替（v3） ==================== -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl px-5 py-3 shadow flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex flex-col flex-1">
+                <span class="text-xs font-bold text-slate-200">練習モード</span>
+                <span id="mode-desc" class="text-[11px] text-slate-400">符号覚えモード: 符号を1つずつ覚える基本練習です</span>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-mode-learn" onclick="setMode('learn')" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-900 shadow">符号覚えモード</button>
+                <button id="btn-mode-pro" onclick="setMode('pro')" class="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">実戦モード（長文・爆速・暗記受信）</button>
+            </div>
+        </div>
+
         <!-- ==================== 1文字練習ビュー ==================== -->
         <div id="view-trainer" class="flex flex-col gap-6">
             
@@ -79,6 +91,10 @@
                     <span class="text-[11px] text-slate-400">符号自体の速さは「再生速度」のまま、文字の間隔だけをこの速度に合わせて広げます。再生速度と同じ値なら通常再生です</span>
                 </div>
                 <input type="range" id="input-eff-wpm" min="5" max="40" value="15" class="accent-amber-500 cursor-pointer sm:w-56">
+                <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                    <input type="checkbox" id="toggle-link-eff" checked class="accent-amber-500 cursor-pointer">
+                    実効速度を再生速度に連動
+                </label>
             </div>
 
             <!-- 出題時の符号視覚表示設定トグルバー -->
@@ -167,6 +183,7 @@
                         <button onclick="setSeqLength(2)" id="btn-len-2" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-900 shadow">2文字</button>
                         <button onclick="setSeqLength(3)" id="btn-len-3" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">3文字</button>
                         <button onclick="setSeqLength(4)" id="btn-len-4" class="flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">4文字</button>
+                        <button onclick="setSeqLength('long')" id="btn-len-long" class="hidden flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">長文</button>
                     </div>
                 </div>
             </div>
@@ -178,17 +195,33 @@
                     <span class="text-[11px] text-slate-400">符号自体の速さは「再生速度」のまま、文字の間隔だけをこの速度に合わせて広げます。再生速度と同じ値なら通常再生です</span>
                 </div>
                 <input type="range" id="input-seq-eff-wpm" min="5" max="40" value="15" class="accent-amber-500 cursor-pointer sm:w-56">
+                <label class="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer select-none">
+                    <input type="checkbox" id="toggle-seq-link-eff" checked class="accent-amber-500 cursor-pointer">
+                    実効速度を再生速度に連動
+                </label>
+            </div>
+
+            <!-- 暗記受信設定バー（実戦モード専用） -->
+            <div id="anki-bar" class="hidden flex items-center justify-between bg-slate-800 border border-slate-700 rounded-xl px-5 py-3 shadow">
+                <div class="flex flex-col">
+                    <span class="text-xs font-bold text-slate-200">暗記受信（再生中は文字を表示しない）</span>
+                    <span class="text-[11px] text-slate-400">ONにすると再生中は送信文字を表示せず、再生終了後に全文を表示して答え合わせができます</span>
+                </div>
+                <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="toggle-anki" class="sr-only peer">
+                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-500"></div>
+                </label>
             </div>
 
             <div class="bg-slate-800 border border-slate-700 rounded-2xl p-6 shadow-xl flex flex-col items-center text-center relative overflow-hidden">
                 <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-amber-500 to-amber-300"></div>
                 
-                <div class="text-xs font-semibold tracking-wider text-amber-400 uppercase mb-2">多文字ランダム連続トレーニング (<span id="seq-len-label">2</span>文字)</div>
+                <div class="text-xs font-semibold tracking-wider text-amber-400 uppercase mb-2">多文字ランダム連続トレーニング <span id="seq-len-label">(2文字)</span></div>
                 
                 <div id="seq-status-display" class="text-slate-300 text-sm mb-4 min-h-[24px]">「出題音声を再生」ボタンを押してください</div>
 
                 <!-- 視覚表示領域 -->
-                <div id="seq-visual-morse" class="flex flex-wrap items-center justify-center gap-2 h-16 mb-6 text-xl font-mono tracking-widest text-amber-300 max-w-xl min-h-[56px]">
+                <div id="seq-visual-morse" class="flex flex-wrap items-center justify-center gap-2 mb-6 text-xl font-mono tracking-widest text-amber-300 max-w-xl min-h-[56px]">
                     <!-- 動的生成 -->
                 </div>
 
@@ -436,6 +469,9 @@
         const inputSeqEffWpm = document.getElementById('input-seq-eff-wpm');
         const valSeqEffWpm = document.getElementById('val-seq-eff-wpm');
         const seqLenLabel = document.getElementById('seq-len-label');
+        const toggleLinkEff = document.getElementById('toggle-link-eff');
+        const toggleSeqLinkEff = document.getElementById('toggle-seq-link-eff');
+        const toggleAnki = document.getElementById('toggle-anki');
         const btnSeqPlay = document.getElementById('btn-seq-play');
         const btnSeqReplay = document.getElementById('btn-seq-replay');
         const btnSeqSubmit = document.getElementById('btn-seq-submit');
@@ -457,8 +493,106 @@
         const stampScoreText = document.getElementById('stamp-score-text');
 
         // スピード変更時のUI更新関数
+        // ==================== v3: 速度連動・練習モード ====================
+        let linkEffToWpm = true; // 実効速度を再生速度に連動するか（デフォルトON）
+        let currentMode = 'learn'; // 'learn': 符号覚えモード / 'pro': 実戦モード
+        const NORMAL_MAX_WPM = 40; // 符号覚えモードの再生速度上限
+        const PRO_MAX_WPM = 50; // 実戦モードの再生速度上限（爆速）
+
+        // 実効速度のUI（両タブのスライダー・表示）をまとめて同期する
+        function setEffWpmValue(v) {
+            currentEffWpm = v;
+            inputEffWpm.value = v;
+            valEffWpm.textContent = v;
+            inputSeqEffWpm.value = v;
+            valSeqEffWpm.textContent = v;
+        }
+
+        // 再生速度が変更されたときに呼ぶ。連動ONなら実効速度を同じ値に追従させ、
+        // 連動OFFでも実効速度が再生速度を超えないようクランプする
+        function applySpeedLink() {
+            if (linkEffToWpm) {
+                setEffWpmValue(currentWpm);
+            } else if (currentEffWpm > currentWpm) {
+                setEffWpmValue(currentWpm);
+            }
+        }
+
+        function onLinkToggle(checked) {
+            linkEffToWpm = checked;
+            toggleLinkEff.checked = checked;
+            toggleSeqLinkEff.checked = checked;
+            if (checked) {
+                setEffWpmValue(currentWpm);
+            }
+        }
+
+        toggleLinkEff.addEventListener('change', (e) => onLinkToggle(e.target.checked));
+        toggleSeqLinkEff.addEventListener('change', (e) => onLinkToggle(e.target.checked));
+
+        // モード切替: 実戦モードでは再生速度の上限を50 WPMに拡張し、
+        // 多文字連続練習の「長文」ボタンと暗記受信トグルを表示する
+        window.setMode = function(mode) {
+            currentMode = mode;
+            const isPro = (mode === 'pro');
+            const btnLearn = document.getElementById('btn-mode-learn');
+            const btnPro = document.getElementById('btn-mode-pro');
+            btnLearn.className = "flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition " + (!isPro ? "bg-amber-500 text-slate-900 shadow" : "bg-slate-700 text-slate-300 hover:bg-slate-600");
+            btnPro.className = "flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-bold transition " + (isPro ? "bg-amber-500 text-slate-900 shadow" : "bg-slate-700 text-slate-300 hover:bg-slate-600");
+            document.getElementById('mode-desc').textContent = isPro
+                ? '実戦モード: 多文字連続練習で長文出題・最大50 WPMの爆速・暗記受信が使えます'
+                : '符号覚えモード: 符号を1つずつ覚える基本練習です';
+
+            const maxWpm = isPro ? PRO_MAX_WPM : NORMAL_MAX_WPM;
+            inputWpm.max = maxWpm;
+            inputSeqWpm.max = maxWpm;
+            inputEffWpm.max = maxWpm;
+            inputSeqEffWpm.max = maxWpm;
+            if (currentWpm > maxWpm) {
+                currentWpm = maxWpm;
+                inputWpm.value = maxWpm;
+                valWpm.textContent = maxWpm;
+                inputSeqWpm.value = maxWpm;
+                valSeqWpm.textContent = maxWpm;
+            }
+            applySpeedLink();
+            if (currentEffWpm > maxWpm) setEffWpmValue(maxWpm);
+
+            document.getElementById('btn-len-long').classList.toggle('hidden', !isPro);
+            document.getElementById('anki-bar').classList.toggle('hidden', !isPro);
+            if (!isPro) {
+                toggleAnki.checked = false;
+                if (currentSeqLength === 'long') {
+                    setSeqLength(2);
+                }
+            }
+        };
+
+        // ==================== v3: 実戦モード長文生成（和文） ====================
+        // ※符号表にある文字（清音カナ・数字・長音）のみで構成する
+        const longTextNames = ["タロウ", "ハナコ", "ケン", "ユキ", "ヒロシ", "サクラ", "アキラ"];
+        const longTextQths = ["トウキヨウ", "サイタマ", "オオサカ", "ハママツ", "マツヤマ", "コウチ", "アオモリ", "モリオカ", "アキタ", "マツエ"];
+        const longTextRsts = ["599", "579", "559", "589", "569"];
+
+        function generateLongText() {
+            const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+            const num3 = String(Math.floor(100 + Math.random() * 900));
+            const templates = [
+                "コンニチハ キヨウハ ヨイ テンキニ ナリマシタ",
+                `オハヨウ ツヨサハ ${pick(longTextRsts)} ニ ナリマス`,
+                `ナマエハ ${pick(longTextNames)} トコロハ ${pick(longTextQths)}`,
+                "アンテナハ ワイヤー ヲ ツカツテ イマス",
+                "キヨウハ アツイ ヒニ ナリマシタ マタ アシタ オツカレサマ",
+                `オツカレサマ ツヨサハ ${pick(longTextRsts)} ニ ナリマス`,
+                `ソシテ ${num3} カイメノ レンラクニ ナリマス`,
+                "マタ ライシユウ オアイシマシヨウ"
+            ];
+            return pick(templates);
+        }
+
         window.setWpmValue = function(wpm) {
             currentWpm = wpm;
+            applySpeedLink();
             inputWpm.value = wpm;
             valWpm.textContent = wpm;
             [15, 18, 20, 25].forEach(val => {
@@ -473,6 +607,7 @@
 
         window.setSeqWpmValue = function(wpm) {
             currentWpm = wpm;
+            applySpeedLink();
             inputSeqWpm.value = wpm;
             valSeqWpm.textContent = wpm;
             inputWpm.value = wpm;
@@ -492,6 +627,7 @@
             valWpm.textContent = currentWpm;
             inputSeqWpm.value = currentWpm;
             valSeqWpm.textContent = currentWpm;
+            applySpeedLink();
         });
 
         inputFreq.addEventListener('input', (e) => {
@@ -506,6 +642,7 @@
             valSeqWpm.textContent = currentWpm;
             inputWpm.value = currentWpm;
             valWpm.textContent = currentWpm;
+            applySpeedLink();
         });
 
         inputSeqFreq.addEventListener('input', (e) => {
@@ -593,13 +730,15 @@
 
         window.setSeqLength = function(len) {
             currentSeqLength = len;
-            seqLenLabel.textContent = len;
-            [2, 3, 4].forEach(l => {
+            seqLenLabel.textContent = (len === 'long') ? '(長文)' : `(${len}文字)`;
+            [2, 3, 4, 'long'].forEach(l => {
                 const btn = document.getElementById(`btn-len-${l}`);
+                if (!btn) return;
+                const hide = (l === 'long' && currentMode !== 'pro') ? 'hidden ' : '';
                 if (l === len) {
-                    btn.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-900 shadow";
+                    btn.className = hide + "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-900 shadow";
                 } else {
-                    btn.className = "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600";
+                    btn.className = hide + "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600";
                 }
             });
             nextSequenceQuestion();
@@ -812,18 +951,23 @@
 
         // ==================== 多文字連続トレーニング処理 ====================
         function nextSequenceQuestion() {
-            const range = selectRange.value;
-            let targetPool = (range === 'basic') ? [...basicKeys] : [...allKanaKeys];
-            specialKeys.forEach(key => {
-                if (symbolToggleState[key]) {
-                    targetPool.push(key);
-                }
-            });
+            if (currentSeqLength === 'long') {
+                // 実戦モード: 長文を生成（スペースは語の区切りとして保持する）
+                currentTargetSequence = generateLongText().split('');
+            } else {
+                const range = selectRange.value;
+                let targetPool = (range === 'basic') ? [...basicKeys] : [...allKanaKeys];
+                specialKeys.forEach(key => {
+                    if (symbolToggleState[key]) {
+                        targetPool.push(key);
+                    }
+                });
 
-            currentTargetSequence = [];
-            for (let i = 0; i < currentSeqLength; i++) {
-                const randChar = targetPool[Math.floor(Math.random() * targetPool.length)];
-                currentTargetSequence.push(randChar);
+                currentTargetSequence = [];
+                for (let i = 0; i < currentSeqLength; i++) {
+                    const randChar = targetPool[Math.floor(Math.random() * targetPool.length)];
+                    currentTargetSequence.push(randChar);
+                }
             }
 
             seqStatusDisplay.textContent = "連続音声を再生しました。文字を聴き取ってください。";
@@ -835,9 +979,15 @@
 
         function renderSeqVisualPreview(reveal) {
             seqVisualMorse.innerHTML = "";
-            const isVisualEnabled = toggleVisualCue.checked;
+            const isVisualEnabled = toggleVisualCue.checked && !toggleAnki.checked;
 
             currentTargetSequence.forEach(char => {
+                if (char === ' ') {
+                    const spacer = document.createElement('div');
+                    spacer.className = "w-3";
+                    seqVisualMorse.appendChild(spacer);
+                    return;
+                }
                 const morse = wakbunMorseMap[char] || "";
                 const box = document.createElement('div');
                 box.className = "flex flex-col items-center bg-slate-900/80 px-2.5 py-1.5 rounded-lg border border-slate-700/60 min-w-[40px]";
@@ -853,17 +1003,31 @@
 
         async function playSequenceAudio() {
             if (isPlaying || currentTargetSequence.length === 0) return;
+            const anki = toggleAnki.checked;
             seqStatusDisplay.textContent = "連続再生中...";
+            if (anki) {
+                seqVisualMorse.innerHTML = `<span class="text-slate-400 text-sm">🎧 暗記受信中: 再生中は文字を表示しません。頭の中で受信してください</span>`;
+            }
 
             let combinedMorseArray = [];
             currentTargetSequence.forEach(char => {
+                if (char === ' ') {
+                    // 語の区切り: 空要素を挟むことで語間隔（7単位）になる
+                    combinedMorseArray.push("");
+                    return;
+                }
                 const m = wakbunMorseMap[char];
                 if (m) combinedMorseArray.push(m);
             });
 
             const fullMorseStr = combinedMorseArray.join(" ");
             await playMorseString(fullMorseStr);
-            seqStatusDisplay.textContent = "再生終了。解答を入力してください。";
+            if (anki) {
+                renderSeqVisualPreview(true);
+                seqStatusDisplay.textContent = "再生終了。送信された全文を表示しました。暗記受信の答え合わせをしてください。";
+            } else {
+                seqStatusDisplay.textContent = "再生終了。解答を入力してください。";
+            }
         }
 
         function checkSequenceAnswer() {
@@ -873,20 +1037,21 @@
             }
 
             const rawUserAns = inputSeqAnswer.value.trim();
-            const normalizedAns = normalizeInput(rawUserAns);
-            const targetStr = currentTargetSequence.join("");
+            const normalizedAns = normalizeInput(rawUserAns).replace(/\s+/g, "");
+            const targetStr = currentTargetSequence.join("").replace(/\s+/g, "");
+            const targetDisplay = currentTargetSequence.join("");
 
             seqScoreTotal++;
 
             if (normalizedAns === targetStr) {
                 seqScoreCorrect++;
                 playFeedbackSound(true);
-                seqFeedbackArea.innerHTML = `<span class="text-emerald-400 font-bold text-base flex items-center gap-1">✨ 正解！ （答え: ${targetStr}）</span>`;
+                seqFeedbackArea.innerHTML = `<span class="text-emerald-400 font-bold text-base flex items-center gap-1">✨ 正解！ （答え: ${targetDisplay}）</span>`;
                 renderSeqVisualPreview(true);
                 setTimeout(nextSequenceQuestion, 2000);
             } else {
                 playFeedbackSound(false);
-                seqFeedbackArea.innerHTML = `<span class="text-rose-400 font-bold text-base flex items-center gap-1">❌ 残念！正解は 「${targetStr}」 でした</span>`;
+                seqFeedbackArea.innerHTML = `<span class="text-rose-400 font-bold text-base flex items-center gap-1">❌ 残念！正解は 「${targetDisplay}」 でした</span>`;
                 renderSeqVisualPreview(true);
                 setTimeout(nextSequenceQuestion, 3000);
             }
