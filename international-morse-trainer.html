@@ -804,6 +804,7 @@
             if (isPlaying) return;
             isPlaying = true;
             initAudioContext();
+            if (audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch (e) {} }
 
             const dotDuration = 1.2 / currentWpm;
             // ファーンズワース間隔: 符号要素は符号速度、文字間隔・語間隔は実効速度の単位で計算
@@ -869,14 +870,14 @@
             isPlaying = false;
         }
 
-        function nextQuestion() {
+        function nextQuestion(playAudio = true) {
             if (mistakeRetryQueue.length > 0) {
                 currentTargetChar = mistakeRetryQueue.shift();
                 statusDisplay.textContent = `⚠️ 間違いの復習出題（残り ${mistakeRetryQueue.length + 1}回）`;
                 feedbackArea.textContent = "";
                 inputAnswer.value = "";
                 visualMorse.innerHTML = `<span class="text-slate-500 text-sm">（再生ボタンを押すとここに表示されます）</span>`;
-                playTargetChar();
+                if (playAudio) playTargetChar();
                 return;
             }
 
@@ -898,12 +899,12 @@
 
             currentTargetChar = targetPool[Math.floor(Math.random() * targetPool.length)];
             
-            statusDisplay.textContent = "音声を再生しました。文字を聴き取ってください。";
+            statusDisplay.textContent = playAudio ? "音声を再生しました。文字を聴き取ってください。" : "「出題音声を再生」ボタンを押してください";
             feedbackArea.textContent = "";
             inputAnswer.value = "";
             visualMorse.innerHTML = `<span class="text-slate-500 text-sm">（再生ボタンを押すとここに表示されます）</span>`;
             
-            playTargetChar();
+            if (playAudio) playTargetChar();
         }
 
         async function playTargetChar() {
@@ -1339,7 +1340,7 @@
 
         initSymbolToggles();
         initVirtualKeyboard();
-        nextQuestion();
+        nextQuestion(false);
     </script>
 <script>try{fetch('https://abacus.jasoncameron.dev/hit/jh1sbj-morse-trainers/international',{mode:'no-cors'}).catch(function(){})}catch(e){}</script>
 </body>
