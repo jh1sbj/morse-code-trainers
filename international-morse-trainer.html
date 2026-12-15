@@ -713,7 +713,7 @@
                 sequenceView.classList.remove('hidden');
                 tabSequence.className = "px-3 py-1.5 rounded-lg text-sm font-medium transition bg-amber-500 text-slate-900 shadow";
                 if (currentTargetSequence.length === 0) {
-                    nextSequenceQuestion();
+                    nextSequenceQuestion(false);
                 }
             } else if (tab === 'stamp') {
                 stampView.classList.remove('hidden');
@@ -741,7 +741,7 @@
                     btn.className = hide + "flex-1 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600";
                 }
             });
-            nextSequenceQuestion();
+            nextSequenceQuestion(false);
         };
 
         window.selectStampCategory = function(cat) {
@@ -950,7 +950,7 @@
             statusDisplay.textContent = "再生終了。解答を入力してください。";
         }
 
-        function nextSequenceQuestion() {
+        function nextSequenceQuestion(playAudio = true) {
             if (currentSeqLength === 'long') {
                 // 実戦モード: 長文を生成（スペースは語の区切りとして保持する）
                 currentTargetSequence = generateLongText().split('');
@@ -970,11 +970,11 @@
                 }
             }
 
-            seqStatusDisplay.textContent = "連続音声を再生しました。文字を聴き取ってください。";
+            seqStatusDisplay.textContent = playAudio ? "連続音声を再生しました。文字を聴き取ってください。" : "「出題音声を再生」ボタンを押してください";
             seqFeedbackArea.textContent = "";
             inputSeqAnswer.value = "";
             renderSeqVisualPreview(false);
-            playSequenceAudio();
+            if (playAudio) playSequenceAudio();
         }
 
         function renderSeqVisualPreview(reveal) {
