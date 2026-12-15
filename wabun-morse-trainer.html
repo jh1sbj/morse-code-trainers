@@ -46,6 +46,31 @@
             </div>
         </div>
 
+
+        <!-- ==================== 練習タイマー ==================== -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl px-5 py-3 shadow flex flex-col gap-3">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="flex flex-col flex-1">
+                    <span class="text-xs font-bold text-slate-200">練習タイマー</span>
+                    <span class="text-[11px] text-slate-400">時間を決めて練習できます。時間を選んで再生を押すと計測が始まり、終了すると音が止まってこの回の成績が表示されます</span>
+                </div>
+                <div id="timer-display" class="text-2xl font-mono font-bold text-slate-300 min-w-[92px] text-center">--:--</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-timer-0" onclick="setTimerMinutes(0)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-amber-500 text-slate-900 shadow">無制限</button>
+                <button id="btn-timer-5" onclick="setTimerMinutes(5)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">5分</button>
+                <button id="btn-timer-10" onclick="setTimerMinutes(10)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">10分</button>
+                <button id="btn-timer-15" onclick="setTimerMinutes(15)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">15分</button>
+                <button id="btn-timer-30" onclick="setTimerMinutes(30)" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">30分</button>
+                <input type="number" id="timer-custom-min" min="1" max="180" placeholder="分" class="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                <button id="btn-timer-custom" onclick="setTimerCustom()" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">設定</button>
+                <span class="flex-1"></span>
+                <button id="btn-timer-start" onclick="toggleTimerStart()" class="px-4 py-1.5 rounded-lg text-xs font-bold transition bg-sky-500 text-slate-900 shadow">スタート</button>
+                <button id="btn-timer-reset" onclick="resetTimer()" class="px-3 py-1.5 rounded-lg text-xs font-bold transition bg-slate-700 text-slate-300 hover:bg-slate-600">リセット</button>
+            </div>
+            <div id="timer-summary" class="text-sm text-emerald-300 hidden"></div>
+        </div>
+
         <!-- ==================== 1文字練習ビュー ==================== -->
         <div id="view-trainer" class="flex flex-col gap-6">
             
@@ -431,6 +456,7 @@
 
         let audioCtx = null;
         let isPlaying = false;
+        let activeMasterGain = null;
         let scoreTotal = 0;
         let scoreCorrect = 0;
         let errorCount = 0;
@@ -843,6 +869,7 @@
             const masterGain = audioCtx.createGain();
             masterGain.gain.setValueAtTime(1, now);
             masterGain.connect(audioCtx.destination);
+            activeMasterGain = masterGain;
 
             scheduleItems.forEach(item => {
                 const osc = audioCtx.createOscillator();
@@ -877,6 +904,7 @@
         }
 
         function nextQuestion(playAudio = true) {
+            if (timerGuard(statusDisplay)) return;
             if (mistakeRetryQueue.length > 0) {
                 currentTargetChar = mistakeRetryQueue.shift();
                 statusDisplay.textContent = `⚠️ 間違いの復習出題（残り ${mistakeRetryQueue.length + 1}回）`;
@@ -915,6 +943,8 @@
 
         async function playTargetChar() {
             if (isPlaying || !currentTargetChar) return;
+            if (timerGuard(statusDisplay)) return;
+            maybeAutoStartTimer();
             const morse = wakbunMorseMap[currentTargetChar];
             if (!morse) return;
 
@@ -955,6 +985,7 @@
 
         // ==================== 多文字連続トレーニング処理 ====================
         function nextSequenceQuestion(playAudio = true) {
+            if (timerGuard(seqStatusDisplay)) return;
             if (currentSeqLength === 'long') {
                 // 実戦モード: 長文を生成（スペースは語の区切りとして保持する）
                 currentTargetSequence = generateLongText().split('');
@@ -1007,6 +1038,8 @@
 
         async function playSequenceAudio() {
             if (isPlaying || currentTargetSequence.length === 0) return;
+            if (timerGuard(seqStatusDisplay)) return;
+            maybeAutoStartTimer();
             const anki = toggleAnki.checked;
             seqStatusDisplay.textContent = "連続再生中...";
             if (anki) {
@@ -1177,6 +1210,7 @@
         }
 
         function nextStampPhrase() {
+            if (timerGuard(stampStatus)) return;
             let pool = [];
             if (currentStampCategory === 'all') {
                 pool = [...rubberStampPhrases.greeting, ...rubberStampPhrases.report, ...rubberStampPhrases.info];
@@ -1217,6 +1251,8 @@
         }
 
         async function playStampPhraseAudio() {
+            if (timerGuard(stampStatus)) return;
+            maybeAutoStartTimer();
             if (isPlaying || !currentStampPhrase) return;
             stampStatus.textContent = "フレーズ再生中...";
             
@@ -1354,6 +1390,186 @@
 
         initSymbolToggles();
         initVirtualKeyboard();
+
+        // ==================== 練習タイマー ====================
+        let timerMinutes = 0; // 0 = 無制限
+        let timerEndAt = 0;
+        let timerRemainingMs = 0;
+        let timerIntervalId = null;
+        let timerRunning = false;
+        let timerFinished = false;
+        let timerBaseline = null;
+        const timerDisplay = document.getElementById('timer-display');
+        const timerSummary = document.getElementById('timer-summary');
+        const btnTimerStart = document.getElementById('btn-timer-start');
+
+        function fmtTimer(ms) {
+            const totalSec = Math.max(0, Math.ceil(ms / 1000));
+            const m = Math.floor(totalSec / 60);
+            const s = totalSec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function updateTimerDisplay() {
+            if (timerMinutes === 0) {
+                timerDisplay.textContent = '--:--';
+                timerDisplay.className = "text-2xl font-mono font-bold text-slate-300 min-w-[92px] text-center";
+                return;
+            }
+            const ms = timerRunning ? (timerEndAt - Date.now()) : timerRemainingMs;
+            timerDisplay.textContent = fmtTimer(ms);
+            timerDisplay.className = "text-2xl font-mono font-bold min-w-[92px] text-center " + (timerFinished ? "text-emerald-400" : (ms <= 30000 ? "text-rose-400" : "text-amber-300"));
+        }
+
+        function setTimerButtons() {
+            [0, 5, 10, 15, 30].forEach(m => {
+                const btn = document.getElementById(`btn-timer-${m}`);
+                if (!btn) return;
+                btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition " + (m === timerMinutes ? "bg-amber-500 text-slate-900 shadow" : "bg-slate-700 text-slate-300 hover:bg-slate-600");
+            });
+        }
+
+        window.setTimerMinutes = function(min) {
+            timerMinutes = min;
+            resetTimer();
+            setTimerButtons();
+        };
+
+        window.setTimerCustom = function() {
+            const v = parseInt(document.getElementById('timer-custom-min').value, 10);
+            if (!v || v < 1) return;
+            timerMinutes = Math.min(180, v);
+            resetTimer();
+            setTimerButtons();
+        };
+
+        function snapshotScores() {
+            return { t: scoreTotal, tc: scoreCorrect, s: seqScoreTotal, sc: seqScoreCorrect, st: stampScoreTotal, stc: stampScoreCorrect };
+        }
+
+        function beginTimerSession() {
+            timerBaseline = snapshotScores();
+            timerFinished = false;
+            timerSummary.classList.add('hidden');
+            timerRemainingMs = timerMinutes * 60 * 1000;
+            timerEndAt = Date.now() + timerRemainingMs;
+            timerRunning = true;
+            if (timerIntervalId) clearInterval(timerIntervalId);
+            timerIntervalId = setInterval(tickTimer, 250);
+            btnTimerStart.textContent = '一時停止';
+            updateTimerDisplay();
+        }
+
+        function tickTimer() {
+            if (!timerRunning) return;
+            if (Date.now() >= timerEndAt) { finishTimer(); return; }
+            updateTimerDisplay();
+        }
+
+        window.toggleTimerStart = function() {
+            if (timerMinutes === 0) return;
+            if (timerRunning) {
+                timerRemainingMs = Math.max(0, timerEndAt - Date.now());
+                timerRunning = false;
+                if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+                btnTimerStart.textContent = '再開';
+                updateTimerDisplay();
+                return;
+            }
+            if (timerFinished || timerRemainingMs <= 0 || timerRemainingMs >= timerMinutes * 60 * 1000) {
+                beginTimerSession();
+                return;
+            }
+            // 一時停止からの再開
+            timerEndAt = Date.now() + timerRemainingMs;
+            timerRunning = true;
+            if (timerIntervalId) clearInterval(timerIntervalId);
+            timerIntervalId = setInterval(tickTimer, 250);
+            btnTimerStart.textContent = '一時停止';
+            updateTimerDisplay();
+        };
+
+        window.resetTimer = function() {
+            timerRunning = false;
+            timerFinished = false;
+            timerBaseline = null;
+            if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+            timerRemainingMs = timerMinutes * 60 * 1000;
+            timerSummary.classList.add('hidden');
+            btnTimerStart.textContent = 'スタート';
+            updateTimerDisplay();
+        };
+
+        function maybeAutoStartTimer() {
+            if (timerMinutes > 0 && !timerRunning && !timerFinished && timerRemainingMs >= timerMinutes * 60 * 1000) {
+                beginTimerSession();
+            }
+        }
+
+        function stopCurrentAudio() {
+            if (activeMasterGain) {
+                try {
+                    activeMasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+                    activeMasterGain.gain.setValueAtTime(0, audioCtx.currentTime);
+                    activeMasterGain.disconnect();
+                } catch (e) {}
+                activeMasterGain = null;
+            }
+            isPlaying = false;
+        }
+
+        function playTimerEndChime() {
+            initAudioContext();
+            if (audioCtx.state === 'suspended') { audioCtx.resume().catch(() => {}); }
+            const now = audioCtx.currentTime + 0.05;
+            [0, 0.25, 0.5].forEach(off => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, now + off);
+                gain.gain.setValueAtTime(0, now + off);
+                gain.gain.linearRampToValueAtTime(0.2, now + off + 0.02);
+                gain.gain.setValueAtTime(0.2, now + off + 0.15);
+                gain.gain.linearRampToValueAtTime(0, now + off + 0.2);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + off);
+                osc.stop(now + off + 0.22);
+            });
+        }
+
+        function finishTimer() {
+            timerRunning = false;
+            timerFinished = true;
+            timerRemainingMs = 0;
+            if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
+            stopCurrentAudio();
+            playTimerEndChime();
+            btnTimerStart.textContent = 'もう一度スタート';
+            updateTimerDisplay();
+            const base = timerBaseline || { t: 0, tc: 0, s: 0, sc: 0, st: 0, stc: 0 };
+            const parts = [];
+            const dt = scoreTotal - base.t, dtc = scoreCorrect - base.tc;
+            const ds = seqScoreTotal - base.s, dsc = seqScoreCorrect - base.sc;
+            const dst = stampScoreTotal - base.st, dstc = stampScoreCorrect - base.stc;
+            if (dt > 0) parts.push(`1文字: ${dtc}/${dt}問正解（${Math.round(dtc / dt * 100)}%）`);
+            if (ds > 0) parts.push(`多文字: ${dsc}/${ds}問正解（${Math.round(dsc / ds * 100)}%）`);
+            if (dst > 0) parts.push(`ラバースタンプ: ${dstc}/${dst}問正解（${Math.round(dstc / dst * 100)}%）`);
+            timerSummary.textContent = `⏰ お疲れさま！ ${timerMinutes}分の練習が終わりました。` + (parts.length ? ` この回の成績 — ${parts.join('、')}` : ' この回の解答はありませんでした。');
+            timerSummary.classList.remove('hidden');
+            statusDisplay.textContent = 'タイマー終了。「もう一度スタート」で新しい回を始められます';
+            seqStatusDisplay.textContent = 'タイマー終了。「もう一度スタート」で新しい回を始められます';
+            stampStatus.textContent = 'タイマー終了。「もう一度スタート」で新しい回を始められます';
+        }
+
+        function timerGuard(statusEl) {
+            if (timerFinished) {
+                if (statusEl) statusEl.textContent = 'タイマー終了。「もう一度スタート」で新しい回を始められます';
+                return true;
+            }
+            return false;
+        }
+
         nextQuestion(false);
     </script>
 <script>try{fetch('https://abacus.jasoncameron.dev/hit/jh1sbj-morse-trainers/wabun',{mode:'no-cors'}).catch(function(){})}catch(e){}</script>
