@@ -444,6 +444,9 @@
         let audioCtx = null;
         let isPlaying = false;
         let activeMasterGain = null;
+        let currentPlayback = null;
+        let playbackInterrupted = false;
+        let playbackSeq = 0;
         let scoreTotal = 0;
         let scoreCorrect = 0;
         let errorCount = 0;
@@ -786,11 +789,47 @@
         function initAudioContext() {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                // スマホで通知・タイマー等の別音声が割り込むと AudioContext が interrupted になる。
+                // 復帰したら途切れた出題音声を最初から再生し直す。
+                audioCtx.onstatechange = () => {
+                    if ((audioCtx.state === 'interrupted' || audioCtx.state === 'suspended') && isPlaying && currentPlayback) {
+                        playbackInterrupted = true;
+                        stopCurrentAudio();
+                        setTimeout(() => { recoverInterruptedPlayback(); }, 300);
+                    }
+                };
+            }
+            // iOS Safari: 再生カテゴリにすると通知音で止まりにくくなる
+            if (navigator.audioSession) {
+                try { navigator.audioSession.type = 'playback'; } catch (e) {}
             }
             if (audioCtx.state === 'suspended') {
                 audioCtx.resume();
             }
         }
+
+        function recoverInterruptedPlayback() {
+            if (!playbackInterrupted || !currentPlayback || !audioCtx) return;
+            audioCtx.resume().then(() => {
+                if (audioCtx.state === 'running' && playbackInterrupted && currentPlayback) {
+                    playbackInterrupted = false;
+                    const p = currentPlayback;
+                    playMorseString(p.morseStr, p.onSymbolPlay);
+                }
+            }).catch(() => {});
+        }
+
+        // 復帰にタップ（ユーザー操作）が必要な端末向け: 画面タップでも復帰を試みる
+        document.addEventListener('pointerdown', () => {
+            if (audioCtx && audioCtx.state !== 'running') {
+                audioCtx.resume().then(() => recoverInterruptedPlayback()).catch(() => {});
+            }
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && audioCtx && audioCtx.state !== 'running') {
+                audioCtx.resume().then(() => recoverInterruptedPlayback()).catch(() => {});
+            }
+        });
 
         function playFeedbackSound(isCorrect) {
             initAudioContext();
@@ -832,6 +871,8 @@
         async function playMorseString(morseStr, onSymbolPlay = null) {
             if (isPlaying) return;
             isPlaying = true;
+            const mySeq = ++playbackSeq;
+            currentPlayback = { morseStr, onSymbolPlay };
             initAudioContext();
             if (audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch (e) {} }
 
@@ -898,6 +939,7 @@
             const totalDurationMs = (cursor - audioCtx.currentTime) * 1000;
             await new Promise(resolve => setTimeout(resolve, Math.max(0, totalDurationMs)));
             isPlaying = false;
+            if (mySeq === playbackSeq) currentPlayback = null;
         }
 
         function nextQuestion(playAudio = true) {
