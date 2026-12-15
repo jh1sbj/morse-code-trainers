@@ -140,6 +140,7 @@
                 <div class="text-xs font-semibold tracking-wider text-amber-400 uppercase mb-2">1文字トレーニング</div>
                 
                 <div id="status-display" class="text-slate-300 text-sm mb-4 min-h-[24px]">「出題音声を再生」ボタンを押してください</div>
+                <div class="timer-mini text-lg font-mono font-bold text-slate-500 mb-2 hidden">--:--</div>
 
                 <div id="visual-morse" class="flex items-center justify-center gap-2 h-12 mb-6 text-2xl font-mono tracking-widest text-amber-300 min-h-[48px]">
                     <!-- 動的に生成 -->
@@ -247,6 +248,7 @@
                 <div class="text-xs font-semibold tracking-wider text-amber-400 uppercase mb-2">多文字ランダム連続トレーニング <span id="seq-len-label">(2文字)</span></div>
                 
                 <div id="seq-status-display" class="text-slate-300 text-sm mb-4 min-h-[24px]">「出題音声を再生」ボタンを押してください</div>
+                <div class="timer-mini text-lg font-mono font-bold text-slate-500 mb-2 hidden">--:--</div>
 
                 <!-- 視覚表示領域 -->
                 <div id="seq-visual-morse" class="flex flex-wrap items-center justify-center gap-2 mb-6 text-xl font-mono tracking-widest text-amber-300 max-w-xl min-h-[56px]">
@@ -296,6 +298,7 @@
                 </div>
 
                 <div id="stamp-status" class="text-slate-300 text-sm mb-4 min-h-[24px]">下のボタンを押してラバースタンプ音声を再生してください</div>
+                <div class="timer-mini text-lg font-mono font-bold text-slate-500 mb-2 hidden">--:--</div>
 
                 <!-- 視覚表示領域 -->
                 <div id="stamp-visual-morse" class="flex flex-wrap items-center justify-center gap-1.5 h-20 mb-6 text-xl font-mono tracking-widest text-sky-300 max-w-xl min-h-[64px]">
@@ -1453,14 +1456,22 @@
         }
 
         function updateTimerDisplay() {
+            const minis = document.querySelectorAll('.timer-mini');
             if (timerMinutes === 0) {
                 timerDisplay.textContent = '--:--';
                 timerDisplay.className = "text-2xl font-mono font-bold text-slate-300 min-w-[92px] text-center";
+                minis.forEach(el => el.classList.add('hidden'));
                 return;
             }
             const ms = timerRunning ? (timerEndAt - Date.now()) : timerRemainingMs;
-            timerDisplay.textContent = fmtTimer(ms);
+            const text = fmtTimer(ms);
+            timerDisplay.textContent = text;
             timerDisplay.className = "text-2xl font-mono font-bold min-w-[92px] text-center " + (timerFinished ? "text-emerald-400" : (ms <= 30000 ? "text-rose-400" : "text-amber-300"));
+            minis.forEach(el => {
+                el.textContent = '⏱ ' + text;
+                el.classList.remove('hidden');
+                el.className = "timer-mini text-lg font-mono font-bold mb-2 " + (timerFinished ? "text-emerald-400" : (ms <= 30000 ? "text-rose-400" : "text-amber-300"));
+            });
         }
 
         function setTimerButtons() {
