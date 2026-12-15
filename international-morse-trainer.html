@@ -449,6 +449,7 @@
         let activeMasterGain = null;
         let currentPlayback = null;
         let playbackInterrupted = false;
+        let recoveryRetryTimer = null;
         let playbackSeq = 0;
         let scoreTotal = 0;
         let scoreCorrect = 0;
@@ -795,10 +796,13 @@
                 // スマホで通知・タイマー等の別音声が割り込むと AudioContext が interrupted になる。
                 // 復帰したら途切れた出題音声を最初から再生し直す。
                 audioCtx.onstatechange = () => {
-                    if ((audioCtx.state === 'interrupted' || audioCtx.state === 'suspended') && isPlaying && currentPlayback) {
+                    if (audioCtx.state === 'running') {
+                        // 割り込みが明けて自動で戻った場合も、途切れた出題を再生し直す
+                        recoverInterruptedPlayback();
+                    } else if ((audioCtx.state === 'interrupted' || audioCtx.state === 'suspended') && isPlaying && currentPlayback) {
                         playbackInterrupted = true;
                         stopCurrentAudio();
-                        setTimeout(() => { recoverInterruptedPlayback(); }, 300);
+                        scheduleRecoveryRetry();
                     }
                 };
             }
@@ -806,9 +810,27 @@
             if (navigator.audioSession) {
                 try { navigator.audioSession.type = 'playback'; } catch (e) {}
             }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
+            if (audioCtx.state !== 'running') {
+                audioCtx.resume().catch(() => {});
             }
+        }
+
+        async function resumeAudioContext() {
+            if (!audioCtx || audioCtx.state === 'running') return;
+            // interrupted 中は resume() が長く返らないことがあるので短く区切る
+            try { await Promise.race([audioCtx.resume(), new Promise(r => setTimeout(r, 300))]); } catch (e) {}
+        }
+
+        function scheduleRecoveryRetry() {
+            if (recoveryRetryTimer) return;
+            recoveryRetryTimer = setInterval(() => {
+                if (!playbackInterrupted || !currentPlayback) {
+                    clearInterval(recoveryRetryTimer);
+                    recoveryRetryTimer = null;
+                    return;
+                }
+                recoverInterruptedPlayback();
+            }, 600);
         }
 
         function recoverInterruptedPlayback() {
@@ -816,6 +838,7 @@
             audioCtx.resume().then(() => {
                 if (audioCtx.state === 'running' && playbackInterrupted && currentPlayback) {
                     playbackInterrupted = false;
+                    if (recoveryRetryTimer) { clearInterval(recoveryRetryTimer); recoveryRetryTimer = null; }
                     const p = currentPlayback;
                     playMorseString(p.morseStr, p.onSymbolPlay);
                 }
@@ -826,6 +849,7 @@
         document.addEventListener('pointerdown', () => {
             if (audioCtx && audioCtx.state !== 'running') {
                 audioCtx.resume().then(() => recoverInterruptedPlayback()).catch(() => {});
+                if (playbackInterrupted) scheduleRecoveryRetry();
             }
         });
         document.addEventListener('visibilitychange', () => {
@@ -877,7 +901,21 @@
             const mySeq = ++playbackSeq;
             currentPlayback = { morseStr, onSymbolPlay };
             initAudioContext();
-            if (audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch (e) {} }
+            if (audioCtx.state !== 'running') {
+                // 通知・タイマー等の割り込み明けは interrupted のままのことがある。
+                // running になるまで少し待ってから鳴らす（鳴らないまま出題を消費しない）
+                for (let i = 0; i < 20 && audioCtx.state !== 'running' && mySeq === playbackSeq; i++) {
+                    await resumeAudioContext();
+                    if (audioCtx.state !== 'running') await new Promise(r => setTimeout(r, 150));
+                }
+                if (mySeq !== playbackSeq) return; // 割り込み処理が引き継いだ
+                if (audioCtx.state !== 'running') {
+                    playbackInterrupted = true;
+                    isPlaying = false;
+                    scheduleRecoveryRetry();
+                    return;
+                }
+            }
 
             const dotDuration = 1.2 / currentWpm;
             // ファーンズワース間隔: 符号要素は符号速度、文字間隔・語間隔は実効速度の単位で計算
@@ -934,15 +972,17 @@
                 if (onSymbolPlay) {
                     const delayMs = (item.start - audioCtx.currentTime) * 1000;
                     setTimeout(() => {
-                        if (isPlaying) onSymbolPlay(item.symbolIndex, morseStr[item.symbolIndex]);
+                        if (isPlaying && mySeq === playbackSeq) onSymbolPlay(item.symbolIndex, morseStr[item.symbolIndex]);
                     }, Math.max(0, delayMs));
                 }
             });
 
             const totalDurationMs = (cursor - audioCtx.currentTime) * 1000;
             await new Promise(resolve => setTimeout(resolve, Math.max(0, totalDurationMs)));
-            isPlaying = false;
-            if (mySeq === playbackSeq) currentPlayback = null;
+            if (mySeq === playbackSeq) {
+                isPlaying = false;
+                currentPlayback = null;
+            }
         }
 
         function nextQuestion(playAudio = true) {
@@ -1557,6 +1597,7 @@
         }
 
         function stopCurrentAudio() {
+            playbackSeq++; // 止めた再生の終了タイマー・表示コールバックを無効化（復帰用に currentPlayback は残す）
             if (activeMasterGain) {
                 try {
                     activeMasterGain.gain.cancelScheduledValues(audioCtx.currentTime);
@@ -1594,6 +1635,8 @@
             timerRemainingMs = 0;
             if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; }
             stopCurrentAudio();
+            playbackInterrupted = false;
+            currentPlayback = null;
             playTimerEndChime();
             btnTimerStart.textContent = 'もう一度スタート';
             updateTimerDisplay();
